@@ -12,25 +12,58 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Install image tools
+        run: python -m pip install pillow
+
       - name: Fetch Telegram avatar
-        env:
-          TG_BOT_TOKEN: ${{ secrets.TG_BOT_TOKEN }}
-          TG_USER_ID: ${{ secrets.TG_USER_ID }}
         run: |
-          API="https://api.telegram.org/bot${TG_BOT_TOKEN}"
-          FILE_ID=$(curl -s "$API/getUserProfilePhotos?user_id=${TG_USER_ID}&limit=1" | jq -r '.result.photos[0][-1].file_id')
-          if [ -z "$FILE_ID" ] || [ "$FILE_ID" = "null" ]; then
-            echo "Avatar not found, keeping the old one"
-            exit 0
-          fi
-          FILE_PATH=$(curl -s "$API/getFile?file_id=${FILE_ID}" | jq -r '.result.file_path')
-          mkdir -p img
-          curl -s -o img/avatar.jpg "https://api.telegram.org/file/bot${TG_BOT_TOKEN}/${FILE_PATH}"
+          python - <<'PY'
+          from html.parser import HTMLParser
+          from io import BytesIO
+          from pathlib import Path
+          from urllib.parse import urljoin, urlsplit
+          from urllib.request import urlopen
+
+          from PIL import Image
+
+
+          class ProfilePage(HTMLParser):
+              photo = None
+              og_image = None
+
+              def handle_starttag(self, tag, attrs):
+                  attrs = dict(attrs)
+                  if tag == "img" and "tgme_page_photo_image" in attrs.get("class", "").split():
+                      self.photo = attrs.get("src")
+                  if tag == "meta" and attrs.get("property") == "og:image":
+                      self.og_image = attrs.get("content")
+
+
+          profile_url = "https://t.me/vvevop"
+          page = ProfilePage()
+          with urlopen(profile_url, timeout=20) as response:
+              page.feed(response.read().decode("utf-8"))
+              page.close()
+
+          photo = page.photo or page.og_image
+          if not photo:
+              raise SystemExit("Telegram profile avatar not found")
+
+          photo_url = urljoin(profile_url, photo)
+          if urlsplit(photo_url).scheme != "https":
+              raise SystemExit("Telegram profile avatar URL must use HTTPS")
+
+          with urlopen(photo_url, timeout=20) as response:
+              photo_data = response.read()
+
+          with Image.open(BytesIO(photo_data)) as image:
+              output = Path("img/avatar.jpg")
+              output.parent.mkdir(exist_ok=True)
+              image.convert("RGB").save(output, format="JPEG", quality=95)
+          PY
 
       - name: Build color theme
-        run: |
-          pip install pillow
-          python scripts/theme.py img/avatar.jpg theme.css
+        run: python scripts/theme.py img/avatar.jpg theme.css
 
       - uses: SamKirkland/FTP-Deploy-Action@v4.3.5
         with:
