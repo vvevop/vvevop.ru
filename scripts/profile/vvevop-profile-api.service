@@ -1,0 +1,35 @@
+[Unit]
+Description=Public photo and profile events for vvevop.me
+After=network-online.target vvevop-profile-observer.service
+
+[Service]
+Type=exec
+User=svc-vvevop-api
+WorkingDirectory=/opt/vvevop-profile
+ExecStart=/opt/vvevop-profile/venv/bin/python -Bu -m scripts.profile.server
+ReadWritePaths=/var/cache/vvevop-profile
+InaccessiblePaths=/etc/vvevop /var/lib/vvevop-profile /srv/vvevop-me
+Restart=on-failure
+RestartSec=5
+UMask=0027
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectProc=invisible
+RestrictSUIDSGID=yes
+LockPersonality=yes
+RestrictRealtime=yes
+CapabilityBoundingSet=
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+LimitCORE=0
+MemoryMax=128M
+TasksMax=24
+
+[Install]
+WantedBy=multi-user.target

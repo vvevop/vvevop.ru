@@ -1,0 +1,7 @@
+__pycache__/
+*.py[cod]
+*.session*
+.env
+.venv/
+app.json
+owner.id

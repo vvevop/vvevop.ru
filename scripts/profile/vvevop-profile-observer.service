@@ -1,0 +1,41 @@
+[Unit]
+Description=Telegram presence for vvevop.me
+After=network-online.target
+ConditionPathExists=/var/lib/vvevop-profile/observer.session
+ConditionPathExists=/var/lib/vvevop-profile/owner.id
+
+[Service]
+Type=exec
+User=svc-vvevop-profile
+Group=svc-vvevop-api
+SupplementaryGroups=svc-vvevop-profile
+WorkingDirectory=/opt/vvevop-profile
+ExecStart=/opt/vvevop-profile/venv/bin/python -Bu -m scripts.profile.observer
+RuntimeDirectory=vvevop-profile
+RuntimeDirectoryMode=0750
+ReadWritePaths=/var/lib/vvevop-profile
+InaccessiblePaths=/srv/vvevop-me
+Restart=on-failure
+RestartSec=10
+UMask=0077
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectProc=invisible
+RestrictSUIDSGID=yes
+LockPersonality=yes
+RestrictRealtime=yes
+CapabilityBoundingSet=
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+LimitCORE=0
+MemoryMax=160M
+TasksMax=24
+
+[Install]
+WantedBy=multi-user.target

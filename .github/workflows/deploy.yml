@@ -73,3 +73,8 @@ jobs:
           protocol: ftps
           timeout: 120000
           server-dir: /
+          exclude: |
+            **/.git*
+            **/.git*/**
+            **/node_modules/**
+            scripts/profile/**

@@ -74,6 +74,7 @@ header {
     padding: 1.75rem 0;
 }
 .brand {
+    --status-rgb: 184, 145, 255;
     display: flex;
     align-items: center;
     gap: 0.7rem;
@@ -82,13 +83,17 @@ header {
     font-size: 1.3rem;
     text-decoration: none;
 }
+.brand[data-status="online"] { --status-rgb: 82, 220, 137; }
+.brand[data-status="recent"] { --status-rgb: 255, 207, 72; }
+.brand[data-status="offline"] { --status-rgb: 157, 165, 177; }
 .brand::before {
     content: "";
     width: 0.55rem;
     height: 0.55rem;
     border-radius: 50%;
-    background: var(--lamp);
-    box-shadow: 0 0 0.9rem 0.15rem rgba(var(--lamp-rgb), 0.6);
+    background: rgb(var(--status-rgb));
+    box-shadow: 0 0 0.9rem 0.15rem rgba(var(--status-rgb), 0.6);
+    transition: background-color 150ms ease-out, box-shadow 150ms ease-out;
 }
 nav { display: flex; flex-wrap: wrap; gap: clamp(0.9rem, 3vw, 1.75rem); }
 nav a {
@@ -138,6 +143,7 @@ h1 span { color: var(--lamp); }
 
 .avatar {
     order: 2;
+    position: relative;
     display: grid;
     place-items: center;
     width: clamp(7rem, 20vw, 14rem);
@@ -149,6 +155,14 @@ h1 span { color: var(--lamp); }
     font-size: clamp(3rem, 9vw, 6rem);
     color: var(--lamp);
     box-shadow: 0 0 4rem rgba(var(--lamp-rgb), 0.18);
+}
+.avatar img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    border-radius: inherit;
+    object-fit: cover;
 }
 
 /* Карточки */
@@ -196,7 +210,8 @@ footer {
     .hero { grid-template-columns: 1fr; }
     .avatar { order: 0; }
 }
+:root.updating-theme * { transition: none; }
 @media (prefers-reduced-motion: reduce) {
     body::before, body::after, .glow { animation: none; }
-    .btn, .card { transition: none; }
+    .btn, .card, .brand::before { transition: none; }
 }
