@@ -1,29 +1,23 @@
 (() => {
     const brand = document.querySelector(".brand");
-    const avatar = document.querySelector(".avatar");
-    const presence = document.querySelector(".presence");
-    const initialImage = avatar?.querySelector("img");
-    function showInitial() {
-        if (initialImage.parentNode === avatar) avatar.textContent = "V";
-    }
-    initialImage?.addEventListener("error", showInitial, { once: true });
-    if (initialImage?.complete && !initialImage.naturalWidth) showInitial();
-
-    const labels = document.documentElement.lang === "en" ? {
+    let avatar, presence;
+    const english = {
         online: "online",
         recent: "last seen less than 5 minutes ago",
         offline: "offline",
         unknown: "status unavailable",
-    } : {
+    };
+    const russian = {
         online: "в сети",
         recent: "был в сети меньше 5 минут назад",
         offline: "не в сети",
         unknown: "статус неизвестен",
     };
 
-    function setStatus(status) {
+    function setStatus(status, force = false) {
+        const labels = document.documentElement.lang === "en" ? english : russian;
         if (!Object.keys(labels).includes(status)) status = "unknown";
-        if (brand.dataset.status === status) return;
+        if (!force && brand.dataset.status === status) return;
         brand.dataset.status = status;
         brand.title = `Telegram — ${labels[status]}`;
         brand.setAttribute("aria-label", `vvevop, ${brand.title}`);
@@ -49,38 +43,80 @@
         requestAnimationFrame(() => root.classList.remove("updating-theme"));
     }
 
-    let displayed, pending;
-    async function setAvatar(hash, theme) {
-        const valid = hash === null || (typeof hash === "string" && /^[\da-f]{64}$/.test(hash));
-        if (!valid || hash === displayed) {
-            pending = null;
-            return;
-        }
-        if (hash === null || !avatar) {
-            pending = null;
-            displayed = hash;
-            if (avatar) avatar.textContent = "V";
-            setTheme(hash === null ? null : theme);
-            return;
-        }
+    // Сразу запрашиваем фото параллельно с потоком. ETag у /img/avatar.jpg
+    // совпадает с версией из события, поэтому второй запрос обычно не нужен.
+    const digest = /^[\da-f]{64}$/;
+    let latest, photo, loading, themeVersion;
 
-        const src = `/api/profile/avatar/${hash}.jpg`;
-        if (pending?.getAttribute("src") === src) return;
-        const image = new Image();
-        pending = image;
-        image.alt = "V";
-        image.src = src;
+    function discardPhoto() {
+        if (!photo) return;
+        URL.revokeObjectURL(photo.src);
+        photo.remove();
+        photo = null;
+    }
+
+    async function loadPhoto(hash) {
+        const controller = new AbortController();
+        loading = { hash, controller };
+        const timeout = setTimeout(() => controller.abort(), 10000);
+        let src;
         try {
+            const url = hash ? `/api/profile/avatar/${hash}.jpg` : "/img/avatar.jpg";
+            const response = await fetch(url, { signal: controller.signal, priority: "high" });
+            if (!response.ok) return;
+            const version = hash || response.headers.get("ETag")?.replace(/^W\/|"/g, "");
+            const image = new Image();
+            if (digest.test(version)) image.dataset.avatar = version;
+            src = URL.createObjectURL(await response.blob());
+            image.src = src;
             await image.decode();
+            if (loading?.controller !== controller) return;
+            loading = null;
+            if (!latest || latest.avatar === image.dataset.avatar) {
+                discardPhoto();
+                photo = image;
+                src = null;
+            }
+            syncPhoto();
         } catch {
-            if (pending === image) pending = null;
-            return;
+            // Сохраняем показанное фото до следующего события или восстановления сети.
+        } finally {
+            clearTimeout(timeout);
+            if (src) URL.revokeObjectURL(src);
+            if (loading?.controller === controller) loading = null;
         }
-        if (pending !== image) return;
-        pending = null;
-        displayed = hash;
-        avatar.replaceChildren(image);
-        setTheme(theme);
+    }
+
+    function syncPhoto() {
+        const hash = latest?.avatar;
+        if (hash === null || (loading?.hash && loading.hash !== hash)) {
+            loading?.controller.abort();
+            loading = null;
+        }
+        if (hash === null || (!avatar && hash && photo?.dataset.avatar !== hash)) discardPhoto();
+        if (avatar) {
+            if (photo && photo.parentNode !== avatar) {
+                photo.alt = avatar.hasAttribute("aria-hidden") ? "" : "V";
+                avatar.replaceChildren(photo);
+            } else if (!photo) {
+                avatar.textContent = "V";
+            }
+            if (hash !== null && (!photo || photo.dataset.avatar !== hash && hash)) {
+                if (!loading) loadPhoto(hash);
+                return;
+            }
+        }
+        if (latest && themeVersion !== hash) {
+            themeVersion = hash;
+            setTheme(hash === null ? null : latest.theme);
+        }
+    }
+
+    function bindPage() {
+        avatar = document.querySelector(".avatar");
+        presence = document.querySelector(".presence");
+        setStatus(brand.dataset.status, true);
+        syncPhoto();
     }
 
     const staleAfter = 40000; // Два пропущенных обновления по 15 секунд с запасом.
@@ -90,7 +126,10 @@
 
     function update(profile) {
         setStatus(profile?.status);
-        setAvatar(profile?.avatar, profile?.theme);
+        if (profile?.avatar === null || digest.test(profile?.avatar)) {
+            latest = profile;
+            syncPhoto();
+        }
         clearTimeout(expiry);
         expiry = setTimeout(() => setStatus("unknown"), staleAfter);
     }
@@ -106,7 +145,7 @@
         try {
             const response = await fetch("/api/profile", { cache: "no-store", signal: controller.signal });
             if (request !== controller) return;
-            if (response.status === 404 && displayed === undefined) {
+            if (response.status === 404 && !latest) {
                 // На статической копии сайта API может отсутствовать.
                 staticOnly = true;
                 return stop();
@@ -149,7 +188,7 @@
         clearTimeout(expiry);
         stream?.close();
         request?.abort();
-        stream = request = timer = pending = null;
+        stream = request = timer = null;
         setStatus("unknown");
     }
 
@@ -158,10 +197,12 @@
         if (!timer) connect();
     }
 
+    document.addEventListener("vvevop:navigate", bindPage);
     document.addEventListener("visibilitychange", sync);
     window.addEventListener("pagehide", stop);
     window.addEventListener("pageshow", sync);
     window.addEventListener("offline", stop);
     window.addEventListener("online", sync);
+    bindPage();
     sync();
 })();

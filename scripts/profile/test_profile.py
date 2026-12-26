@@ -188,6 +188,7 @@ class ProfileTests(unittest.IsolatedAsyncioTestCase):
             async with self.client.get(url) as res:
                 data = await res.read()
                 self.assertEqual(hashlib.sha256(data).hexdigest(), old["avatar"])
+                self.assertEqual(res.headers["ETag"], f'"{old["avatar"]}"')
                 self.assertNotIn(b"private metadata", data)
                 self.assertIn("no-store", res.headers["Cache-Control"])
         await self.photo("blue")

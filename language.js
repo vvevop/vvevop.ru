@@ -1,30 +1,51 @@
 (() => {
     const preference = "vvevop.language";
-    const lang = document.documentElement.lang;
-    const navigation = performance.getEntriesByType("navigation")[0];
-    const internal = document.referrer.startsWith(location.origin + "/");
+    const root = document.documentElement;
+    const header = document.querySelector("header");
+    const nav = header.querySelector("nav");
+    const languages = header.querySelector(".languages");
+    const alternates = document.querySelectorAll('link[rel="alternate"]');
+    const description = document.querySelector('meta[name="description"]');
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+    const easing = "cubic-bezier(0.2, 0, 0, 1)";
 
-    // Учитываем выбор при новом визите. Переходы по сайту и история уже содержат язык.
-    if (lang === "ru" && navigation?.type === "navigate" && !internal) {
-        try {
-            if (localStorage.getItem(preference) === "en") {
-                const english = document.querySelector('link[hreflang="en"]');
-                return location.replace(english.href + location.search + location.hash);
-            }
-        } catch {
-            // Ссылки на обе версии работают и при заблокированном хранилище.
+    // У каждой версии раздела свой main и footer. Переносим готовые узлы,
+    // шапка, фон и подключение к Telegram остаются на месте.
+    const pages = new Map();
+    for (const template of document.querySelectorAll("template[data-path]")) {
+        const { path, lang, title, description } = template.dataset;
+        const content = template.content;
+        pages.set(path, {
+            lang, title, description,
+            header: content.querySelector("header"),
+            main: content.querySelector("main"),
+            footer: content.querySelector("footer"),
+        });
+        template.remove();
+    }
+    let current = {
+        lang: root.lang, title: document.title, description: description.content,
+        header: header.cloneNode(true),
+        main: document.querySelector("main"),
+        footer: document.querySelector("footer"),
+    };
+    pages.set(location.pathname, current);
+    let languagePosition = () => current.lang === "en" ? 1 : 0;
+    // При навигации с клавиатуры фокус остаётся на ссылке в шапке.
+    const announcement = document.createElement("span");
+    announcement.className = "page-announcement";
+    announcement.setAttribute("role", "status");
+    document.body.append(announcement);
+
+    function syncLinks() {
+        for (const link of languages.querySelectorAll("a")) {
+            link.search = location.search;
+            link.hash = location.hash;
         }
     }
 
-    // У каждой страницы свой хедер. Передаём следующей только положение
-    // индикаторов, в том числе если переход прервали повторным кликом.
-    const headerKey = "vvevop.header";
-    const reduced = matchMedia("(prefers-reduced-motion: reduce)");
-    const easing = "cubic-bezier(0.2, 0, 0, 1)";
-    const languageEnd = lang === "en" ? 1 : 0;
-    let languagePosition = () => languageEnd;
-
-    function moveLine(active, from) {
+    function moveLine(from) {
+        const active = nav.querySelector("[aria-current]");
         const to = active.getBoundingClientRect();
         const dx = from.left - to.left;
         const dy = from.top - to.top - scrollY;
@@ -39,112 +60,138 @@
     }
 
     function moveLanguage(from) {
-        if (Math.abs(from - languageEnd) < 0.001) return;
-        const group = document.querySelector(".languages");
-        const [first, last] = group.querySelectorAll("a");
+        const end = current.lang === "en" ? 1 : 0;
+        if (Math.abs(from - end) < 0.001) return;
+        const [first, last] = languages.querySelectorAll("a");
         const highlight = document.createElement("span");
         highlight.className = "language-highlight";
         highlight.setAttribute("aria-hidden", "true");
         highlight.dataset.first = first.textContent;
         highlight.dataset.last = last.textContent;
-        group.append(highlight);
+        languages.append(highlight);
 
         // Маска перемещается поверх неподвижных букв, сохраняя контраст.
         const mask = x => `inset(0 ${(1 - x) * 50}% 0 ${x * 50}% round 999px)`;
-        const slide = highlight.animate({ clipPath: [mask(from), mask(languageEnd)] },
+        const slide = highlight.animate({ clipPath: [mask(from), mask(end)] },
             { duration: 300, easing, fill: "both" });
-        languagePosition = () => from + (languageEnd - from) * slide.effect.getComputedTiming().progress;
+        languagePosition = () => from + (end - from) * slide.effect.getComputedTiming().progress;
         slide.onfinish = () => {
-            languagePosition = () => languageEnd;
+            languagePosition = () => end;
             highlight.remove();
         };
     }
 
-    function showHeader(restored = false) {
-        let previous;
-        try {
-            previous = JSON.parse(sessionStorage.getItem(headerKey));
-            sessionStorage.removeItem(headerKey);
-        } catch {
-            return;
-        }
-        if (!previous || previous.path === location.pathname ||
-            (!restored && navigation?.type !== "back_forward" && !internal)) return;
-
-        function start() {
-            if (reduced.matches || previous.viewport !== innerWidth || Date.now() - previous.time > 5000) return;
-            moveLine(document.querySelector("nav a[aria-current]"), previous);
-            moveLanguage(previous.languagePosition);
-            if (previous.lang !== lang) document.documentElement.classList.add("translating");
-        }
-
-        if (restored) return start();
-        // Измеряем уже оформленные ссылки до первого кадра, не ждём картинок.
-        requestAnimationFrame(function prepare() {
-            if (!document.querySelector("main")) {
-                if (document.readyState === "loading") requestAnimationFrame(prepare);
-                return;
-            }
-            const pending = [...document.querySelectorAll('link[rel="stylesheet"]')].find(link => !link.sheet);
-            if (pending) pending.addEventListener("load", prepare, { once: true });
-            else start();
-        });
-    }
-
     function resetHeader() {
-        for (const indicator of document.querySelectorAll(".nav-line, .language-highlight")) {
+        for (const indicator of header.querySelectorAll(".nav-line, .language-highlight")) {
             for (const animation of indicator.getAnimations()) animation.cancel();
             indicator.remove();
         }
-        document.documentElement.classList.remove("translating");
-        languagePosition = () => languageEnd;
+        root.classList.remove("translating");
+        languagePosition = () => current.lang === "en" ? 1 : 0;
     }
 
-    if (Element.prototype.animate && CSS.supports("selector(:has(*))")) {
-        showHeader();
-        reduced.addEventListener("change", resetHeader);
-        window.addEventListener("pageshow", event => {
-            if (event.persisted) showHeader(true);
-        });
-        window.addEventListener("pagehide", () => {
-            const active = document.querySelector("nav a[aria-current]");
-            if (!active || reduced.matches) return;
-            const line = active.querySelector(".nav-line");
-            const { left, width } = (line || active).getBoundingClientRect();
-            const top = active.getBoundingClientRect().top + scrollY;
-            try {
-                sessionStorage.setItem(headerKey, JSON.stringify({
-                    path: location.pathname, time: Date.now(), viewport: innerWidth,
-                    left, top, width, lang, languagePosition: languagePosition(),
-                }));
-            } catch {
-                // Навигация работает и без доступа к sessionStorage.
-            }
-            resetHeader();
-        });
-    }
-
-    document.addEventListener("DOMContentLoaded", () => {
-        const links = document.querySelectorAll(".languages a");
-        function syncLinks() {
-            for (const link of links) {
-                link.search = location.search;
-                link.hash = location.hash;
-            }
+    function render(next, animate = true) {
+        if (next === current) return syncLinks();
+        const translated = current.lang !== next.lang;
+        const motion = animate && !reduced.matches && Element.prototype.animate && CSS.supports("selector(:has(*))");
+        let line, position;
+        if (motion) {
+            const active = nav.querySelector("[aria-current]");
+            const rect = (active.querySelector(".nav-line") || active).getBoundingClientRect();
+            line = { left: rect.left, width: rect.width, top: active.getBoundingClientRect().top + scrollY };
+            position = languagePosition();
         }
+        resetHeader();
+        root.lang = next.lang;
+        document.title = next.title;
+        description.content = next.description;
+        for (const alternate of alternates) {
+            const link = next.header.querySelector(`[hreflang="${alternate.hreflang}"]`);
+            alternate.href = link.getAttribute("href");
+        }
+        const source = next.header.querySelectorAll("a");
+        header.querySelectorAll("a").forEach((link, index) => {
+            const target = source[index];
+            link.setAttribute("href", target.getAttribute("href"));
+            if (target.hasAttribute("aria-current")) link.setAttribute("aria-current", target.getAttribute("aria-current"));
+            else link.removeAttribute("aria-current");
+            if (link.textContent !== target.textContent) link.textContent = target.textContent;
+        });
+        for (const group of [nav, languages]) {
+            const target = next.header.querySelector(group === nav ? "nav" : ".languages");
+            group.setAttribute("aria-label", target.getAttribute("aria-label"));
+        }
+        current.main.replaceWith(next.main);
+        current.footer.replaceWith(next.footer);
+        current = next;
         syncLinks();
-        window.addEventListener("hashchange", syncLinks);
-
-        for (const link of links) {
-            link.addEventListener("click", event => {
-                if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
-                if (link.hreflang === lang) event.preventDefault();
-                try {
-                    localStorage.setItem(preference, link.hreflang);
-                } catch {
-                    // При запрете записи язык сохраняется в адресе страницы.
-                }
-            });
+        if (animate) announcement.textContent = current.title;
+        document.dispatchEvent(new Event("vvevop:navigate"));
+        if (motion) {
+            moveLine(line);
+            moveLanguage(position);
+            if (translated) root.classList.add("translating");
         }
+    }
+
+    function navigate(event) {
+        if (event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey ||
+            event.shiftKey || event.altKey) return;
+        const link = event.target.closest("a[href]");
+        if (!link || link.origin !== location.origin || link.target || link.hasAttribute("download")) return;
+        if (languages.contains(link)) {
+            try {
+                localStorage.setItem(preference, link.hreflang);
+            } catch {
+                // При запрете записи язык сохраняется в адресе страницы.
+            }
+        }
+        const next = pages.get(link.pathname);
+        if (!next || link.hash && !languages.contains(link)) return;
+        event.preventDefault();
+        if (link.href === location.href) {
+            if (!languages.contains(link)) window.scrollTo(0, 0);
+            return;
+        }
+        const fromHeader = header.contains(link);
+        try {
+            history.pushState(null, "", link.href);
+        } catch {
+            return location.assign(link.href);
+        }
+        render(next);
+        const anchor = location.hash && document.getElementById(location.hash.slice(1));
+        if (anchor) anchor.scrollIntoView();
+        else window.scrollTo(0, 0);
+        if (!fromHeader) {
+            current.main.tabIndex = -1;
+            current.main.focus({ preventScroll: true });
+        }
+    }
+
+    syncLinks();
+    document.addEventListener("click", navigate);
+    window.addEventListener("hashchange", syncLinks);
+    window.addEventListener("popstate", () => {
+        const next = pages.get(location.pathname);
+        if (next) render(next);
+        else location.reload();
     });
+    reduced.addEventListener("change", resetHeader);
+    window.addEventListener("pagehide", resetHeader);
+
+    // При прямом визите применяем сохранённый язык до первого кадра.
+    // Адрес из истории и переход по ссылке внутри сайта уже содержат язык.
+    const navigation = performance.getEntriesByType("navigation")[0];
+    if (root.lang === "ru" && navigation?.type === "navigate" &&
+        !document.referrer.startsWith(location.origin + "/")) {
+        let preferred;
+        try { preferred = localStorage.getItem(preference); } catch { return; }
+        if (preferred !== "en") return;
+        const english = languages.querySelector('[hreflang="en"]');
+        const next = pages.get(english.pathname);
+        if (!next) return location.replace(english.href);
+        history.replaceState(null, "", english.href);
+        render(next, false);
+    }
 })();

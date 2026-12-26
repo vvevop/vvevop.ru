@@ -34,43 +34,36 @@ body::before,
 body::after {
     content: "";
     position: fixed;
-    inset: 0;
+    inset: calc(-1 * var(--tile)) 0 0;
+    background-size: var(--tile) var(--tile);
     pointer-events: none;
 }
 
 body::before {
+    --tile: 300px;
     background-image:
         radial-gradient(2px 2px at 20px 30px, #fff, transparent),
         radial-gradient(1.5px 1.5px at 90px 140px, #fff, transparent),
         radial-gradient(2.5px 2.5px at 160px 70px, #fff, transparent),
         radial-gradient(1px 1px at 230px 200px, #fff, transparent),
         radial-gradient(2px 2px at 270px 260px, #fff, transparent);
-    background-size: 300px 300px;
     opacity: 0.55;
     animation: fall 28s linear infinite;
 }
 
 body::after {
+    --tile: 500px;
     background-image:
         radial-gradient(3px 3px at 60px 80px, #fff, transparent),
         radial-gradient(2px 2px at 220px 190px, #fff, transparent),
         radial-gradient(3px 3px at 380px 330px, #fff, transparent),
         radial-gradient(2px 2px at 450px 120px, #fff, transparent);
-    background-size: 500px 500px;
     opacity: 0.25;
     animation: fall 52s linear infinite;
 }
 
 @keyframes fall {
-    to { background-position: 0 300px; }
-}
-
-body::after {
-    animation-name: fall-large;
-}
-
-@keyframes fall-large {
-    to { background-position: 0 500px; }
+    to { transform: translateY(var(--tile)); }
 }
 
 /* Тёплый свет из «окна» в углу: единственный яркий акцент */

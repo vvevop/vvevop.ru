@@ -59,11 +59,16 @@ jobs:
           with Image.open(BytesIO(photo_data)) as image:
               output = Path("img/avatar.jpg")
               output.parent.mkdir(exist_ok=True)
-              image.convert("RGB").save(output, format="JPEG", quality=95)
+              image.convert("RGB").save(output, format="JPEG", quality=88, optimize=True)
           PY
 
       - name: Build color theme
         run: python scripts/theme.py img/avatar.jpg theme.css
+
+      - name: Build static pages
+        run: |
+          python -B -m unittest -v scripts.test_build
+          python -B scripts/build.py --in-place
 
       - uses: SamKirkland/FTP-Deploy-Action@v4.3.5
         with:
@@ -77,4 +82,5 @@ jobs:
             **/.git*
             **/.git*/**
             **/node_modules/**
-            scripts/profile/**
+            README.md
+            scripts/**

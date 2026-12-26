@@ -138,7 +138,8 @@ class PublicProfile:
             raise web.HTTPNotFound(headers=HEADERS)
         if not self.avatar:
             return web.Response(body=PLACEHOLDER, content_type="image/svg+xml", headers=HEADERS)
-        return web.Response(body=self.avatar.jpg, content_type="image/jpeg", headers=HEADERS)
+        return web.Response(body=self.avatar.jpg, content_type="image/jpeg",
+                            headers={**HEADERS, "ETag": f'"{self.avatar.digest}"'})
 
     async def events(self, request):
         if len(self.listeners) >= MAX_STREAMS:
