@@ -114,32 +114,61 @@ nav a, .languages a {
 }
 nav a { min-height: 2.75rem; position: relative; }
 nav a:hover, nav a[aria-current], .languages a:hover { color: var(--frost); }
-nav a[aria-current]::after {
+nav a[aria-current]::after, .nav-line {
     content: "";
     position: absolute;
     inset: auto 0 0.15rem;
     height: 2px;
     background: var(--lamp);
     border-radius: 2px;
+    transform-origin: left center;
+    pointer-events: none;
 }
+nav a:has(.nav-line)::after { display: none; }
 .languages {
-    display: flex;
+    position: relative;
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
     padding: 3px;
     border: 1px solid var(--line);
     border-radius: 999px;
     background: rgba(0, 0, 0, 0.12);
+    font-weight: 600;
+    font-size: 0.875rem;
 }
 .languages a {
     min-width: 2.8rem;
     min-height: 2.125rem;
     border-radius: 999px;
-    font-weight: 600;
-    font-size: 0.875rem;
 }
 .languages a[aria-current] {
     color: var(--night);
     background: var(--lamp);
+    transition: none;
 }
+.languages:has(.language-highlight) a[aria-current] { color: var(--mist); background: none; }
+.language-highlight {
+    position: absolute;
+    inset: 3px;
+    display: grid;
+    grid-template-columns: inherit;
+    place-items: center;
+    background: var(--lamp);
+    color: var(--night);
+    pointer-events: none;
+}
+.language-highlight::before { content: attr(data-first); }
+.language-highlight::after { content: attr(data-last); }
+
+/* Меняем прозрачность только у переводимого текста. */
+@media (prefers-reduced-motion: no-preference) {
+    .translating nav a { animation: translate-label 150ms ease-out; }
+    .translating :is(h1, .lead, .actions, h2, .card > *, .presence, .telegram .btn, .links + footer a) {
+        animation: translate-text 150ms ease-out;
+    }
+}
+@keyframes translate-label { from { color: color-mix(in srgb, var(--mist) 55%, transparent); } }
+@keyframes translate-text { from { opacity: 0.5; } }
 
 /* Приветствие */
 .hero {
