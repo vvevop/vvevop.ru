@@ -59,7 +59,7 @@ jobs:
           with Image.open(BytesIO(photo_data)) as image:
               output = Path("img/avatar.jpg")
               output.parent.mkdir(exist_ok=True)
-              image.convert("RGB").save(output, format="JPEG", quality=88, optimize=True)
+              image.convert("RGB").save(output, format="JPEG", quality=84, optimize=True)
           PY
 
       - name: Build color theme

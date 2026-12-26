@@ -61,7 +61,7 @@ def normalize(raw):
         stream = BytesIO()
         rgb = image.convert("RGB")
         rgb.info.clear()
-        rgb.save(stream, "JPEG", quality=88, optimize=True)
+        rgb.save(stream, "JPEG", quality=84, optimize=True)
         return stream.getvalue()
 
 
