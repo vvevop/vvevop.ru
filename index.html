@@ -4,11 +4,14 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>vvevop — главная</title>
-    <meta name="description" content="Личный сайт vvevop: проекты, боты и эксперименты.">
-    <link rel="stylesheet" href="theme.css">
-    <link rel="stylesheet" href="index.css">
-    <link rel="icon" type="image/svg" href="panda.svg">
-    <script defer src="profile.js"></script>
+    <meta name="description" content="Личный сайт vvevop. Делаю Telegram-ботов, лёгкие сайты и пробую новые технологии.">
+    <link rel="alternate" hreflang="ru" href="/">
+    <link rel="alternate" hreflang="en" href="/en/">
+    <script src="/language.js"></script>
+    <link rel="stylesheet" href="/theme.css">
+    <link rel="stylesheet" href="/index.css">
+    <link rel="icon" type="image/svg+xml" href="/panda.svg">
+    <script defer src="/profile.js"></script>
 </head>
 <body>
     <div class="glow" aria-hidden="true"></div>
@@ -16,12 +19,15 @@
         <header>
             <a class="brand" href="/" data-status="unknown" title="Telegram — статус неизвестен"
                aria-label="vvevop, Telegram — статус неизвестен">vvevop</a>
-            <nav>
-                <a href="/" class="active">Главная</a>
+            <nav aria-label="Разделы сайта">
+                <a href="/" aria-current="page">Главная</a>
                 <a href="/projects">Проекты</a>
                 <a href="/links">Ссылки</a>
-                <a href="/en/" class="lang">EN</a>
             </nav>
+            <div class="languages" role="group" aria-label="Язык сайта">
+                <a href="/" hreflang="ru" lang="ru" aria-label="Русский" aria-current="true">RU</a>
+                <a href="/en/" hreflang="en" lang="en" aria-label="English">EN</a>
+            </div>
         </header>
 
         <main>
@@ -29,7 +35,7 @@
                 <div class="avatar"><img src="/img/avatar.jpg" alt="V"></div>
                 <div class="hero-text">
                     <h1>Привет, я <span>vvevop</span></h1>
-                    <p class="lead">Делаю Telegram-ботов, лёгкие сайты и пробую всё, что кажется интересным. Здесь собрано то, что получилось.</p>
+                    <p class="lead">Делаю Telegram-ботов, лёгкие сайты и пробую всё, что кажется интересным.</p>
                     <div class="actions">
                         <a class="btn primary" href="/projects">Мои проекты</a>
                         <a class="btn ghost" href="/links">Где меня найти</a>
@@ -56,7 +62,7 @@
             </section>
         </main>
 
-        <footer>
+        <footer id="contacts">
             <div class="social">
                 <a href="https://github.com/vvevop" target="_blank" rel="noopener">GitHub</a>
                 <a href="https://t.me/vvevop" target="_blank" rel="noopener">Telegram</a>

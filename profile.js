@@ -1,14 +1,20 @@
 (() => {
     const brand = document.querySelector(".brand");
     const avatar = document.querySelector(".avatar");
-    const initialImage = avatar.querySelector("img");
+    const presence = document.querySelector(".presence");
+    const initialImage = avatar?.querySelector("img");
     function showInitial() {
         if (initialImage.parentNode === avatar) avatar.textContent = "V";
     }
-    initialImage.addEventListener("error", showInitial, { once: true });
-    if (initialImage.complete && !initialImage.naturalWidth) showInitial();
+    initialImage?.addEventListener("error", showInitial, { once: true });
+    if (initialImage?.complete && !initialImage.naturalWidth) showInitial();
 
-    const labels = {
+    const labels = document.documentElement.lang === "en" ? {
+        online: "online",
+        recent: "last seen less than 5 minutes ago",
+        offline: "offline",
+        unknown: "status unavailable",
+    } : {
         online: "в сети",
         recent: "был в сети меньше 5 минут назад",
         offline: "не в сети",
@@ -21,6 +27,10 @@
         brand.dataset.status = status;
         brand.title = `Telegram — ${labels[status]}`;
         brand.setAttribute("aria-label", `vvevop, ${brand.title}`);
+        if (presence) {
+            const label = labels[status];
+            presence.textContent = status === "unknown" ? "Telegram" : label[0].toUpperCase() + label.slice(1);
+        }
     }
 
     function setTheme(theme) {
@@ -46,10 +56,11 @@
             pending = null;
             return;
         }
-        if (hash === null) {
-            pending = displayed = null;
-            avatar.textContent = "V";
-            setTheme(null);
+        if (hash === null || !avatar) {
+            pending = null;
+            displayed = hash;
+            if (avatar) avatar.textContent = "V";
+            setTheme(hash === null ? null : theme);
             return;
         }
 

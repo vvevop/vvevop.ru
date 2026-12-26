@@ -1,0 +1,27 @@
+{
+	admin off
+	auto_https off
+}
+:18473 {
+	bind 127.0.0.1
+	root * /srv/vvevop-me/current
+	encode zstd gzip
+	@www host www.vvevop.me
+	redir @www https://vvevop.me{uri} 308
+	@plain header X-Forwarded-Proto http
+	redir @plain https://vvevop.me{uri} 308
+	@home path /index /index.html
+	redir @home / 301
+	@english path /en /en/index /en/index.html
+	redir @english /en/ 308
+	@oldPage path_regexp page ^(/(?:en/)?(?:projects|links))(?:/|[.]html)$
+	redir @oldPage {re.page.1} 308
+	redir /wait.html /wait 301
+	redir /wait/ /wait 301
+	header Cache-Control "no-cache"
+	route {
+		import /opt/vvevop-profile/scripts/profile/Caddyfile.profile
+		try_files {path} {path}.html {path}/index.html
+		file_server
+	}
+}
