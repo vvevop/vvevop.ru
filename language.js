@@ -68,11 +68,11 @@
         } catch {
             return;
         }
-        if (!previous || reduced.matches || previous.path === location.pathname ||
-            Date.now() - previous.time > 5000 || previous.viewport !== innerWidth ||
+        if (!previous || previous.path === location.pathname ||
             (!restored && navigation?.type !== "back_forward" && !internal)) return;
 
         function start() {
+            if (reduced.matches || previous.viewport !== innerWidth || Date.now() - previous.time > 5000) return;
             moveLine(document.querySelector("nav a[aria-current]"), previous);
             moveLanguage(previous.languagePosition);
             if (previous.lang !== lang) document.documentElement.classList.add("translating");
@@ -81,9 +81,13 @@
         if (restored) return start();
         // Измеряем уже оформленные ссылки до первого кадра, не ждём картинок.
         requestAnimationFrame(function prepare() {
-            const styles = document.querySelectorAll('link[rel="stylesheet"]');
-            if (document.querySelector("main") && [...styles].every(link => link.sheet)) start();
-            else if (document.readyState !== "complete") requestAnimationFrame(prepare);
+            if (!document.querySelector("main")) {
+                if (document.readyState === "loading") requestAnimationFrame(prepare);
+                return;
+            }
+            const pending = [...document.querySelectorAll('link[rel="stylesheet"]')].find(link => !link.sheet);
+            if (pending) pending.addEventListener("load", prepare, { once: true });
+            else start();
         });
     }
 
